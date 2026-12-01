@@ -111,15 +111,26 @@ docker run -e IMMICH_BASE_URL="https://photos.example.com" \
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `IMMICH_BASE_URL` | Yes | - | Base URL of your Immich instance |
-| `IMMICH_API_KEY` | Yes | - | API key for authentication |
+| `IMMICH_API_KEY` | Yes, unless `OIDC_ISSUER` is set | - | API key for authentication |
 | `MCP_LOG_LEVEL` | No | `Information` | Logging level |
 | `DOWNLOAD_MODE` | No | `url` | `url` returns URLs, `base64` returns the file content inline as MCP image/resource content |
 | `MAX_INLINE_DOWNLOAD_BYTES` | No | `26214400` | Max asset size returned inline with `DOWNLOAD_MODE=base64`; larger assets get a `PAYLOAD_TOO_LARGE` error that includes the download URL |
 | `MAX_PAGE_SIZE` | No | `100` | Maximum items per page |
 | `MCP_PORT` | No | `5000` | HTTP server port |
 | `IMMICH_TOOL_MODE` | No | `static` | `static` exposes all tools; `gateway` exposes `immich_tools_list` and `immich_tools_enable` first |
+| `OIDC_ISSUER` | No | - | Signs users in over HTTP; see [Signing users in](#signing-users-in) |
+| `MCP_PUBLIC_URL` | No | - | Where clients reach this server, such as `https://photos-mcp.example.com`; used for upload URLs and, with `OIDC_ISSUER`, OAuth protected resource metadata |
+| `IMMICH_ACCOUNTS_DIR` | No | `accounts` | Where signed-in users' linked API keys are kept, with `OIDC_ISSUER`; keep it on a volume |
 
 In `gateway` mode, `immich_tools_enable` emits the MCP `notifications/tools/list_changed` notification so clients can refresh the normal `tools/list` inventory after enabling a category or tool.
+
+### Signing users in
+
+With `OIDC_ISSUER` set, the HTTP transport serves several Immich users, each as themselves. Every request to `/mcp` needs an access token from that OIDC provider, which the server checks at the provider's userinfo endpoint, so tokens from any of the provider's clients work. Clients that pass on their user's token, such as Open WebUI with OAuth tool server authentication, need nothing else. With `MCP_PUBLIC_URL` also set, the server answers a request without a token with a 401 that points to its OAuth protected resource metadata (RFC 9728), which names the issuer, so clients like Claude Code can sign their user in.
+
+Immich has no way to make an API key for another user, so each user links their own once: they create an API key in Immich under Account Settings > API Keys, with the permissions the assistant should have, and call `immich_account_link` with it. Until they do, the other tools answer with those instructions. The server keeps each key in `IMMICH_ACCOUNTS_DIR`, in a file named by a hash of the user's OIDC subject; `immich_account_unlink` forgets it.
+
+`IMMICH_API_KEY` is optional then. If set, it serves only callers that aren't signed in, such as `/health/ready`, which needs a key to reach Immich.
 
 ## Claude Desktop Configuration
 
@@ -157,6 +168,15 @@ Or with Docker:
 ```
 
 ## Available Tools
+
+### Account
+
+Only with `OIDC_ISSUER`; see [Signing users in](#signing-users-in).
+
+| Tool | Description |
+|------|-------------|
+| `immich_account_link` | Link your own Immich API key, so the other tools act as you |
+| `immich_account_unlink` | Forget the key you linked |
 
 ### Health & Capabilities
 

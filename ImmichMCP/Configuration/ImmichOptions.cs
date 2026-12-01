@@ -11,9 +11,22 @@ public class ImmichOptions
     public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// API key for authentication.
+    /// API key for authentication. Optional with <see cref="OidcIssuer"/>, where it serves
+    /// only callers that aren't signed in, such as the upload endpoint's.
     /// </summary>
     public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The issuer of users' OIDC access tokens. Set, the HTTP transport's MCP endpoint takes
+    /// only requests with a token the issuer's userinfo endpoint accepts, and each user's
+    /// requests to Immich use the API key they linked.
+    /// </summary>
+    public string? OidcIssuer { get; set; }
+
+    /// <summary>
+    /// Where signed-in users' linked API keys are kept.
+    /// </summary>
+    public string AccountsDirectory { get; set; } = "accounts";
 
     /// <summary>
     /// Maximum page size for paginated requests.

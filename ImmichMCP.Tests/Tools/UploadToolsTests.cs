@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
@@ -13,7 +14,7 @@ public class UploadToolsTests
     private static UploadTools CreateSut(out UploadSessionService service)
     {
         service = new UploadSessionService();
-        return new UploadTools(service, Options.Create(new ImmichOptions()));
+        return new UploadTools(service, Options.Create(new ImmichOptions()), new HttpContextAccessor());
     }
 
     [Fact]

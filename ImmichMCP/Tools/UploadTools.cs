@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 using ImmichMCP.Client;
@@ -17,11 +18,13 @@ public class UploadTools
 {
     private readonly UploadSessionService _uploadService;
     private readonly ImmichOptions _options;
+    private readonly IHttpContextAccessor _httpContext;
 
-    public UploadTools(UploadSessionService uploadService, IOptions<ImmichOptions> options)
+    public UploadTools(UploadSessionService uploadService, IOptions<ImmichOptions> options, IHttpContextAccessor httpContext)
     {
         _uploadService = uploadService;
         _options = options.Value;
+        _httpContext = httpContext;
     }
 
     [McpServerTool(Name = "immich_assets_upload_init")]
@@ -32,7 +35,8 @@ public class UploadTools
         [Description("Mark as favorite (default: false)")] bool? isFavorite = null,
         [Description("Mark as archived (default: false)")] bool? isArchived = null)
     {
-        var session = _uploadService.CreateSession(fileName, isFavorite, isArchived);
+        var owner = ImmichAccounts.SubjectOf(_httpContext.HttpContext?.User) == null ? null : _httpContext.HttpContext!.User;
+        var session = _uploadService.CreateSession(fileName, isFavorite, isArchived, owner);
 
         // Build the upload URL - use the MCP server's own address
         var mcpBaseUrl = Environment.GetEnvironmentVariable("MCP_PUBLIC_URL")

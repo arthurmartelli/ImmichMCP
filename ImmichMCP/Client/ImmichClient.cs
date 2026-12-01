@@ -11,6 +11,7 @@ using ImmichMCP.Models.Assets;
 using ImmichMCP.Models.Albums;
 using ImmichMCP.Models.People;
 using ImmichMCP.Models.Tags;
+using ImmichMCP.Models.Users;
 using ImmichMCP.Models.SharedLinks;
 using ImmichMCP.Models.Activities;
 using ImmichMCP.Models.Search;
@@ -100,6 +101,24 @@ public class ImmichClient
             _logger.LogError(ex, "Failed to get Immich features");
             return (false, null, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Gets the user an API key belongs to, using that key instead of the caller's.
+    /// </summary>
+    public async Task<User> GetUserForKeyAsync(string apiKey, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/users/me");
+        request.Headers.Add(ImmichAuthHandler.ApiKeyHeader, apiKey);
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await ImmichApiException.FromResponseAsync(response, "GET", "api/users/me", cancellationToken).ConfigureAwait(false);
+        }
+
+        return await response.Content.ReadFromJsonAsync<User>(JsonOptions, cancellationToken).ConfigureAwait(false)
+               ?? throw new InvalidOperationException("Immich answered api/users/me with no user.");
     }
 
     #endregion

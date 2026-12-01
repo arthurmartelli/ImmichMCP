@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
@@ -64,7 +65,7 @@ public class ToolCoverageIntegrationTests
             MaxPageSize = 100,
             DownloadMode = "url"
         });
-        var uploadTools = new UploadTools(new UploadSessionService(), options);
+        var uploadTools = new UploadTools(new UploadSessionService(), options, new HttpContextAccessor());
 
         // Pre-seed every tool as SKIP; each is overwritten as it runs. A leftover SKIP means a
         // fixture it depended on failed — surfaced in the final report instead of hidden.

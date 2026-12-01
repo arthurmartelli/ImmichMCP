@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -46,6 +47,11 @@ else
 
     var app = builder.Build();
 
+    if (OidcIssuer(app.Configuration) is string issuer)
+    {
+        UseOidcSignIn(app, issuer);
+    }
+
     var port = app.Configuration.GetValue<int?>("Mcp:Port")
                ?? (Environment.GetEnvironmentVariable("MCP_PORT") is string portStr && int.TryParse(portStr, out var p) ? p : 5000);
 
@@ -83,6 +89,12 @@ else
 
         try
         {
+            // The upload acts as whoever started the session, with their linked key.
+            if (session.Owner != null)
+            {
+                request.HttpContext.User = session.Owner;
+            }
+
             uploadService.UpdateSession(sessionId, s => s.Status = UploadStatus.Uploading);
 
             var form = await request.ReadFormAsync();
@@ -188,10 +200,16 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
                           ?? configuration.GetValue<string>("Immich:BaseUrl")
                           ?? throw new InvalidOperationException("IMMICH_BASE_URL is required");
 
+        options.OidcIssuer = OidcIssuer(configuration);
+
         options.ApiKey = Environment.GetEnvironmentVariable("IMMICH_API_KEY")
                          ?? Environment.GetEnvironmentVariable("IMMICH_TOKEN")
                          ?? configuration.GetValue<string>("Immich:ApiKey")
-                         ?? throw new InvalidOperationException("IMMICH_API_KEY is required");
+                         ?? (options.OidcIssuer != null ? string.Empty : throw new InvalidOperationException("IMMICH_API_KEY is required unless OIDC_ISSUER is set"));
+
+        options.AccountsDirectory = Environment.GetEnvironmentVariable("IMMICH_ACCOUNTS_DIR")
+                                    ?? configuration.GetValue<string>("Immich:AccountsDirectory")
+                                    ?? "accounts";
 
         options.MaxPageSize = Environment.GetEnvironmentVariable("MAX_PAGE_SIZE") is string maxPageStr && int.TryParse(maxPageStr, out var maxPage)
             ? maxPage
@@ -223,6 +241,8 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     .AddHttpMessageHandler<ImmichAuthHandler>()
     .AddPolicyHandler(retryPolicy);
 
+    services.AddHttpContextAccessor();
+    services.AddSingleton(sp => new ImmichAccounts(sp.GetRequiredService<IOptions<ImmichOptions>>().Value.AccountsDirectory));
     services.AddTransient<ImmichAuthHandler>();
     services.AddSingleton<UploadSessionService>();
 
@@ -230,6 +250,80 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     {
         services.AddImmichToolGateway();
     }
+}
+
+string? OidcIssuer(IConfiguration configuration) =>
+    Environment.GetEnvironmentVariable("OIDC_ISSUER") is { Length: > 0 } issuer
+        ? issuer
+        : configuration.GetValue<string>("Oidc:Issuer") is { Length: > 0 } configured ? configured : null;
+
+// Each request to the MCP endpoint needs an OIDC access token; the tools act as its user.
+void UseOidcSignIn(WebApplication app, string issuer)
+{
+    var userinfo = new OidcUserinfo(
+        new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(10) },
+        issuer);
+
+    string? resourceMetadata = null;
+    var publicUrl = (Environment.GetEnvironmentVariable("MCP_PUBLIC_URL") ?? Environment.GetEnvironmentVariable("MCP_BASE_URL"))?.TrimEnd('/');
+    if (!string.IsNullOrEmpty(publicUrl))
+    {
+        // Clients that sign their user in find the issuer here (RFC 9728).
+        var metadata = new Dictionary<string, object>
+        {
+            ["resource"] = publicUrl + "/mcp",
+            ["authorization_servers"] = new[] { issuer },
+            ["scopes_supported"] = new[] { "openid", "email", "profile", "offline_access" },
+            ["bearer_methods_supported"] = new[] { "header" },
+            ["resource_name"] = "Immich"
+        };
+        app.MapGet("/.well-known/oauth-protected-resource", () => Results.Json(metadata));
+        app.MapGet("/.well-known/oauth-protected-resource/mcp", () => Results.Json(metadata));
+        resourceMetadata = publicUrl + "/.well-known/oauth-protected-resource/mcp";
+    }
+
+    app.Use(async (context, next) =>
+    {
+        if (!context.Request.Path.StartsWithSegments("/mcp"))
+        {
+            await next(context);
+            return;
+        }
+
+        var header = context.Request.Headers.Authorization.ToString();
+        var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : "";
+        ClaimsPrincipal? user;
+        try
+        {
+            user = token.Length == 0 ? null : await userinfo.GetUserAsync(token, context.RequestAborted);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            app.Logger.LogError(ex, "Couldn't check a token at {Issuer}", issuer);
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsync("Couldn't check your token with the sign-in provider. Try again shortly.");
+            return;
+        }
+
+        if (user == null)
+        {
+            // No error code when no token came, as RFC 6750 asks.
+            var challenge = token.Length == 0 ? "Bearer" : "Bearer error=\"invalid_token\"";
+            if (resourceMetadata != null)
+            {
+                challenge += $"{(token.Length == 0 ? " " : ", ")}resource_metadata=\"{resourceMetadata}\"";
+            }
+            context.Response.Headers.WWWAuthenticate = challenge;
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsync(token.Length == 0
+                ? "Sign in: this server needs an OIDC access token."
+                : "Your token is invalid or expired. Sign in again.");
+            return;
+        }
+
+        context.User = user;
+        await next(context);
+    });
 }
 
 bool UseToolGateway(IConfiguration configuration)

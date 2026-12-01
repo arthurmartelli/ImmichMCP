@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Claims;
 
 namespace ImmichMCP.Services;
 
@@ -13,6 +14,10 @@ public record UploadSession
     public string? FileName { get; init; }
     public bool? IsFavorite { get; init; }
     public bool? IsArchived { get; init; }
+    /// <summary>
+    /// The signed-in user who started the session, whose key the upload uses.
+    /// </summary>
+    public ClaimsPrincipal? Owner { get; init; }
     public UploadStatus Status { get; set; } = UploadStatus.Pending;
     public string? AssetId { get; set; }
     public string? Error { get; set; }
@@ -45,14 +50,15 @@ public class UploadSessionService : IDisposable
     /// <summary>
     /// Creates a new upload session.
     /// </summary>
-    public UploadSession CreateSession(string? fileName = null, bool? isFavorite = null, bool? isArchived = null)
+    public UploadSession CreateSession(string? fileName = null, bool? isFavorite = null, bool? isArchived = null, ClaimsPrincipal? owner = null)
     {
         var session = new UploadSession
         {
             ExpiresAt = DateTime.UtcNow.Add(_sessionTimeout),
             FileName = fileName,
             IsFavorite = isFavorite,
-            IsArchived = isArchived
+            IsArchived = isArchived,
+            Owner = owner
         };
 
         _sessions[session.SessionId] = session;
