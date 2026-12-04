@@ -200,6 +200,9 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
                           ?? configuration.GetValue<string>("Immich:BaseUrl")
                           ?? throw new InvalidOperationException("IMMICH_BASE_URL is required");
 
+        options.PublicUrl = Environment.GetEnvironmentVariable("IMMICH_PUBLIC_URL")
+                            ?? configuration.GetValue<string>("Immich:PublicUrl");
+
         options.OidcIssuer = OidcIssuer(configuration);
 
         options.ApiKey = Environment.GetEnvironmentVariable("IMMICH_API_KEY")

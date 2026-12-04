@@ -306,6 +306,12 @@ public record AssetDownloadInfo
     [JsonPropertyName("original_file_name")]
     public string? OriginalFileName { get; init; }
 
+    /// <summary>
+    /// The asset's page in Immich's web app.
+    /// </summary>
+    [JsonPropertyName("web_url")]
+    public string WebUrl { get; init; } = string.Empty;
+
     [JsonPropertyName("original_url")]
     public string OriginalUrl { get; init; } = string.Empty;
 

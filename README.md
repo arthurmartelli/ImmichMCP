@@ -111,6 +111,7 @@ docker run -e IMMICH_BASE_URL="https://photos.example.com" \
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `IMMICH_BASE_URL` | Yes | - | Base URL of your Immich instance |
+| `IMMICH_PUBLIC_URL` | No | `IMMICH_BASE_URL` | Address users reach Immich at, for the links the tools return. Set it when `IMMICH_BASE_URL` is an internal address |
 | `IMMICH_API_KEY` | Yes, unless `OIDC_ISSUER` is set | - | API key for authentication |
 | `MCP_LOG_LEVEL` | No | `Information` | Logging level |
 | `DOWNLOAD_MODE` | No | `url` | `url` returns URLs, `base64` returns the file content inline as MCP image/resource content |

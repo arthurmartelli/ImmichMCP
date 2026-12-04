@@ -44,6 +44,8 @@ public class AssetDownloadToolTests
         using var json = ParseEnvelope(result);
         json.RootElement.GetProperty("ok").GetBoolean().Should().BeTrue();
         json.RootElement.GetProperty("result").GetProperty("encoding").GetString().Should().Be("base64");
+        json.RootElement.GetProperty("result").GetProperty("web_url").GetString()
+            .Should().Be($"https://photos.example.com/photos/{AssetId}");
 
         var image = result.Content.OfType<ImageContentBlock>().Should().ContainSingle().Subject;
         image.MimeType.Should().Be("image/jpeg");
@@ -129,6 +131,26 @@ public class AssetDownloadToolTests
         using var json = ParseEnvelope(result);
         json.RootElement.GetProperty("result").GetProperty("preview_url").GetString()
             .Should().Be($"https://photos.example.com/api/assets/{AssetId}/thumbnail?size=preview");
+    }
+
+    [Fact]
+    public async Task DownloadOriginal_LinksToThePublicUrl_WhenSet()
+    {
+        // Arrange: the server calls Immich at an address users can't open.
+        var (client, handler) = MockHttpClientFactory.CreateMockClient(
+            baseUrl: "http://immich:2283", publicUrl: "https://photos.example.com/");
+        MockAssetGet(handler);
+
+        // Act
+        var result = await AssetTools.DownloadOriginal(client, AssetId);
+
+        // Assert
+        using var json = ParseEnvelope(result);
+        var links = json.RootElement.GetProperty("result");
+        links.GetProperty("web_url").GetString()
+            .Should().Be($"https://photos.example.com/photos/{AssetId}");
+        links.GetProperty("original_url").GetString()
+            .Should().Be($"https://photos.example.com/api/assets/{AssetId}/original");
     }
 
     [Fact]

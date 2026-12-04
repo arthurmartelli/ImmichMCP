@@ -208,7 +208,7 @@ public static class AssetTools
     }
 
     [McpServerTool(Name = "immich_assets_download_original")]
-    [Description("Get the original asset file. Returns a download URL, or the file content inline when DOWNLOAD_MODE=base64.")]
+    [Description("Get the original asset file. Returns a download URL, or the file content inline when DOWNLOAD_MODE=base64. web_url opens the asset in Immich.")]
     public static async Task<CallToolResult> DownloadOriginal(
         ImmichClient client,
         [Description("Asset ID (UUID)")] string id,
@@ -230,6 +230,7 @@ public static class AssetTools
                 {
                     id,
                     original_file_name = asset.OriginalFileName,
+                    web_url = downloadInfo.WebUrl,
                     original_url = downloadInfo.OriginalUrl,
                     mime_type = asset.OriginalMimeType,
                     file_size = asset.ExifInfo?.FileSizeInByte
@@ -255,6 +256,7 @@ public static class AssetTools
             {
                 id,
                 original_file_name = asset.OriginalFileName,
+                web_url = downloadInfo.WebUrl,
                 mime_type = mimeType,
                 file_size = bytes.Length,
                 encoding = "base64"
@@ -265,7 +267,7 @@ public static class AssetTools
     }
 
     [McpServerTool(Name = "immich_assets_download_thumbnail")]
-    [Description("Get thumbnail and preview URLs for an asset. When DOWNLOAD_MODE=base64, returns the preview image content inline instead.")]
+    [Description("Get thumbnail and preview URLs for an asset. When DOWNLOAD_MODE=base64, returns the preview image content inline instead. web_url opens the asset in Immich.")]
     public static async Task<CallToolResult> DownloadThumbnail(
         ImmichClient client,
         [Description("Asset ID (UUID)")] string id,
@@ -287,6 +289,7 @@ public static class AssetTools
                 {
                     id,
                     original_file_name = asset.OriginalFileName,
+                    web_url = downloadInfo.WebUrl,
                     thumbnail_url = downloadInfo.ThumbnailUrl,
                     preview_url = downloadInfo.PreviewUrl,
                     thumbhash = asset.Thumbhash
@@ -312,6 +315,7 @@ public static class AssetTools
             {
                 id,
                 original_file_name = asset.OriginalFileName,
+                web_url = downloadInfo.WebUrl,
                 mime_type = mimeType,
                 file_size = bytes.Length,
                 encoding = "base64",

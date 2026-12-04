@@ -341,11 +341,12 @@ public class ImmichClient
     /// </summary>
     public AssetDownloadInfo GetAssetDownloadInfo(string id, string? originalFileName)
     {
-        var baseUrl = _options.BaseUrl.TrimEnd('/');
+        var baseUrl = (_options.PublicUrl ?? _options.BaseUrl).TrimEnd('/');
         return new AssetDownloadInfo
         {
             Id = id,
             OriginalFileName = originalFileName,
+            WebUrl = $"{baseUrl}/photos/{id}",
             OriginalUrl = $"{baseUrl}/api/assets/{id}/original",
             ThumbnailUrl = $"{baseUrl}/api/assets/{id}/thumbnail",
             PreviewUrl = $"{baseUrl}/api/assets/{id}/thumbnail?size=preview"

@@ -11,6 +11,12 @@ public class ImmichOptions
     public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
+    /// The address users reach Immich at, for the links the tools hand back. Unset, links use
+    /// <see cref="BaseUrl"/>, which users can't open when it's an internal address.
+    /// </summary>
+    public string? PublicUrl { get; set; }
+
+    /// <summary>
     /// API key for authentication. Optional with <see cref="OidcIssuer"/>, where it serves
     /// only callers that aren't signed in, such as the upload endpoint's.
     /// </summary>

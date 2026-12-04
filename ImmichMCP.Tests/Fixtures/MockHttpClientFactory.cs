@@ -12,7 +12,8 @@ public static class MockHttpClientFactory
         string baseUrl = "https://photos.example.com",
         string apiKey = "test-api-key",
         string downloadMode = "url",
-        long maxInlineDownloadBytes = 25 * 1024 * 1024)
+        long maxInlineDownloadBytes = 25 * 1024 * 1024,
+        string? publicUrl = null)
     {
         var mockHandler = new MockHttpMessageHandler();
         var httpClient = mockHandler.ToHttpClient();
@@ -22,6 +23,7 @@ public static class MockHttpClientFactory
         var options = Options.Create(new ImmichOptions
         {
             BaseUrl = baseUrl,
+            PublicUrl = publicUrl,
             ApiKey = apiKey,
             MaxPageSize = 100,
             DownloadMode = downloadMode,
